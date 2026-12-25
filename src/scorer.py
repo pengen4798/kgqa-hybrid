@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Dict, Iterable, List
 
@@ -105,16 +106,20 @@ class LLMScorer:
             "Return ONLY one number between 0 and 1. 1 = directly relevant, 0 = irrelevant."
         )
         val = 0.0
-        try:
-            resp = self.client.chat.completions.create(
-                model=self.model,
-                messages=[{"role": "user", "content": prompt}],
-                temperature=0,
-                max_tokens=128,
-            )
-            val = self._parse(resp.choices[0].message.content or "")
-        except Exception as e:  # 网络/限流/额度问题不打断整批实验
-            print(f"[LLMScorer] 调用失败: {e}")
+        for attempt in range(3):
+            try:
+                resp = self.client.chat.completions.create(
+                    model=self.model,
+                    messages=[{"role": "user", "content": prompt}],
+                    temperature=0,
+                    max_tokens=256,
+                )
+                val = self._parse(resp.choices[0].message.content or "")
+                break
+            except Exception as e:  # 限流/网络抖动：退避重试
+                if attempt == 2:
+                    print(f"[LLMScorer] 调用失败: {e}")
+                time.sleep(2 ** attempt)
 
         self.cache[key] = val
         self._dirty += 1
