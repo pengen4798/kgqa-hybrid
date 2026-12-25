@@ -64,6 +64,7 @@ class LLMScorer:
             timeout=40,
         )
         self.model = os.getenv("LLM_MODEL", "glm-4.7-flash")
+        self.thinking = os.getenv("LLM_THINKING", "disabled").lower()
         self.cache_path = Path(cache_path)
         self.flush_every = flush_every
         self._dirty = 0
@@ -75,7 +76,7 @@ class LLMScorer:
                 self.cache = {}
 
     def _key(self, question: str, relation: str) -> str:
-        return f"{question}||{relation}"
+        return f"v2|{self.model}|{question}||{relation}"
 
     def _flush(self) -> None:
         if self._dirty <= 0:
@@ -94,41 +95,69 @@ class LLMScorer:
         val = float(nums[-1])
         return max(0.0, min(1.0, val))
 
-    def score(self, question: str, relation: str) -> float:
-        key = self._key(question, relation)
-        if key in self.cache:
-            return self.cache[key]
+    @staticmethod
+    def _parse_json_scores(text: str, relations: List[str]) -> Dict[str, float]:
+        out: Dict[str, float] = {}
+        m = re.search(r"\{.*\}", text, re.S)
+        if m:
+            try:
+                data = json.loads(m.group(0))
+                for k, v in data.items():
+                    if k in relations:
+                        out[k] = max(0.0, min(1.0, float(v)))
+            except Exception:
+                pass
+        if not out:
+            for r in relations:
+                mm = re.search(rf'"{re.escape(r)}"\s*:\s*([0-9.]+)', text)
+                if mm:
+                    out[r] = max(0.0, min(1.0, float(mm.group(1))))
+        return out
 
+    def _batch_call(self, question: str, relations: List[str]) -> Dict[str, float]:
         prompt = (
-            "Score how useful the knowledge-graph relation is for answering the question.\n"
+            "You are scoring candidate relations for a movie knowledge-graph question.\n"
             f"Question: {question}\n"
-            f"Relation: {_norm_rel(relation)}\n"
-            "Return ONLY one number between 0 and 1. 1 = directly relevant, 0 = irrelevant."
+            f"Relations: {', '.join(relations)}\n"
+            "The relation may be traversed forward or backward.\n"
+            "Give each relation a score between 0 and 1: 1 means it helps answer the question, 0 means irrelevant.\n"
+            'Output JSON only, e.g. {"directed_by": 0.9, "starred_actors": 0.1}.'
         )
-        val = 0.0
-        for attempt in range(3):
+        kwargs = {}
+        if self.thinking == "disabled":
+            kwargs["extra_body"] = {"thinking": {"type": "disabled"}}
+
+        for attempt in range(4):
             try:
                 resp = self.client.chat.completions.create(
                     model=self.model,
                     messages=[{"role": "user", "content": prompt}],
                     temperature=0,
-                    max_tokens=256,
+                    max_tokens=512,
+                    **kwargs,
                 )
-                val = self._parse(resp.choices[0].message.content or "")
-                break
+                return self._parse_json_scores(resp.choices[0].message.content or "", relations)
             except Exception as e:  # 限流/网络抖动：退避重试
-                if attempt == 2:
+                if attempt == 3:
                     print(f"[LLMScorer] 调用失败: {e}")
-                time.sleep(2 ** attempt)
-
-        self.cache[key] = val
-        self._dirty += 1
-        if self._dirty >= self.flush_every:
-            self._flush()
-        return val
+                time.sleep(4 * (attempt + 1))
+        return {}
 
     def score_many(self, question: str, relations: List[str]) -> Dict[str, float]:
-        return {r: self.score(question, r) for r in relations}
+        relations = list(dict.fromkeys(relations))
+        missing = [r for r in relations if self._key(question, r) not in self.cache]
+        if missing:
+            got = self._batch_call(question, missing)
+            for r in missing:
+                if r in got:
+                    self.cache[self._key(question, r)] = got[r]
+            self._dirty += len(missing)
+            if self._dirty >= self.flush_every:
+                self._flush()
+        return {r: self.cache.get(self._key(question, r), 0.0) for r in relations}
+
+    def score(self, question: str, relation: str) -> float:
+        return self.score_many(question, [relation]).get(relation, 0.0)
 
     def __del__(self):
         try:
@@ -149,12 +178,13 @@ class CompositeScorer:
     def score_many(self, question: str, relations: List[str]) -> Dict[str, float]:
         lex = self.lexical.score_many(question, relations)
         order = sorted(relations, key=lambda r: lex.get(r, 0.0), reverse=True)
-        top = set(order[: self.llm_top_k])
+        top = order[: self.llm_top_k]
+        llm_scores = self.llm.score_many(question, top) if top else {}
         out = {}
         for r in relations:
             l = lex.get(r, 0.0)
-            if r in top:
-                out[r] = self.alpha * l + (1 - self.alpha) * self.llm.score(question, r)
+            if r in llm_scores:
+                out[r] = self.alpha * l + (1 - self.alpha) * llm_scores[r]
             else:
                 out[r] = self.alpha * l
         return out
