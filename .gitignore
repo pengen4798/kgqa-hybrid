@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+data/metaqa/
+results/llm_cache.json
+.streamlit/
