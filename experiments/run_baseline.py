@@ -19,6 +19,7 @@ from src.scorer import (  # noqa: E402
     LLMScorer,
     LLMUnavailable,
 )
+from src.positional import PositionalLLM, PositionalScorer  # noqa: E402
 from src.search import astar_search  # noqa: E402
 
 
@@ -54,6 +55,7 @@ def main() -> None:
     ap.add_argument("--alpha", type=float, default=0.5, help="composite 中词法分的权重")
     ap.add_argument("--llm-top-k", type=int, default=6, help="composite 中交给 LLM 精排的关系数")
     ap.add_argument("--repeat-decay", type=float, default=0.5, help="同一关系重复出现的衰减系数")
+    ap.add_argument("--positional", action="store_true", help="启用位置感知打分（最后一跳 vs 桥接跳）")
     ap.add_argument("--out", default=str(ROOT / "results"))
     ap.add_argument(
         "--warm-only",
@@ -77,6 +79,10 @@ def main() -> None:
         scorer = llm
     else:
         scorer = CompositeScorer(lexical, llm, alpha=args.alpha, llm_top_k=args.llm_top_k)
+
+    if args.positional:
+        pos = PositionalLLM(cache_path=ROOT / "results/llm_pos_cache.json", relations=kg.relations)
+        scorer = PositionalScorer(scorer, pos)
 
     templates = sorted({_q_text(q) for q, _ in qa})
 
@@ -138,6 +144,8 @@ def main() -> None:
     if args.scorer == "composite":
         tag += f"_a{args.alpha:g}_k{args.llm_top_k}"
     tag += f"_d{args.repeat_decay:g}"
+    if args.positional:
+        tag += "_pos"
     path = out / f"baseline_{args.hop}hop_{tag}.json"
     path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print("\n" + json.dumps(result, ensure_ascii=False, indent=2))

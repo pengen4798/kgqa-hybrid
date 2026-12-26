@@ -4,9 +4,18 @@ from __future__ import annotations
 
 import heapq
 from dataclasses import dataclass, field
-from typing import List
+from typing import Dict, List
 
 from .kg import KnowledgeGraph
+
+
+def score_relations(scorer, question: str, rels: List[str], depth: int | None = None,
+                    max_hops: int | None = None) -> Dict[str, float]:
+    """统一打分入口：打分器若支持位置感知（score_many_at）就按深度取分。"""
+    fn = getattr(scorer, "score_many_at", None)
+    if fn is not None and depth is not None and max_hops is not None:
+        return fn(question, rels, depth, max_hops)
+    return scorer.score_many(question, rels)
 
 
 @dataclass
@@ -70,7 +79,7 @@ def astar_search(
         if not rels:
             continue
 
-        scores = scorer.score_many(question, rels)
+        scores = score_relations(scorer, question, rels, depth, max_hops)
         top_rels = sorted(rels, key=lambda r: scores.get(r, 0.0), reverse=True)[:max_relations]
 
         for rel in top_rels:

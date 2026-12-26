@@ -1,0 +1,16 @@
+{
+  "hop": 2,
+  "split": "test",
+  "scorer": "composite",
+  "limit": 200,
+  "hits@1": 0.905,
+  "f1": 0.534,
+  "seconds": 0.7,
+  "llm_fallbacks": 0,
+  "llm_stats": {
+    "calls": 0,
+    "cache_hits": 575,
+    "rate_limited": 0,
+    "failures": 0
+  }
+}

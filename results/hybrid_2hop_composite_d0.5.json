@@ -1,0 +1,30 @@
+{
+  "hop": 2,
+  "limit": 200,
+  "scorer": "composite",
+  "alpha": 0.1,
+  "llm_top_k": 9,
+  "repeat_decay": 0.5,
+  "n_sim": 128,
+  "pop": 50,
+  "gen": 30,
+  "seconds": 11.3,
+  "metrics": {
+    "astar": {
+      "hits@1": 0.895,
+      "f1": 0.5273
+    },
+    "mcts": {
+      "hits@1": 0.85,
+      "f1": 0.505
+    },
+    "ga": {
+      "hits@1": 0.895,
+      "f1": 0.5273
+    },
+    "ensemble": {
+      "hits@1": 0.88,
+      "f1": 0.5212
+    }
+  }
+}
