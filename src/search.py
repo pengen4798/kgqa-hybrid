@@ -30,10 +30,15 @@ def astar_search(
     max_relations: int = 5,
     max_tails: int = 15,
     max_expansions: int = 2000,
+    repeat_decay: float = 0.5,
 ) -> List[Path]:
     """在知识图谱上按 f = 已得语义分 + 剩余跳数上界 做最佳优先搜索。
 
     关系分在 [0,1]，因此 h=(剩余跳数)*1.0 是可采纳上界。
+
+    repeat_decay：同一关系在路径中第 k 次出现时，贡献乘以 decay^k。
+    没有这一项时，「同一高分关系连用三次」的路径得分与正确路径并列，
+    会让搜索返回错误答案（见 experiments/error_analysis.py 的诊断）。
     """
     if not topic or topic not in kg.entities:
         return []
@@ -71,7 +76,9 @@ def astar_search(
         for rel in top_rels:
             tails = [t for rr, t, _ in kg.neighbors_undirected(path.entities[-1]) if rr == rel][:max_tails]
             for tail in tails:
-                new_score = path.score + scores.get(rel, 0.0)
+                # 同一关系重复出现时按 decay 衰减，避免"刷分"路径与正确路径并列
+                used = path.relations.count(rel)
+                new_score = path.score + scores.get(rel, 0.0) * (repeat_decay ** used)
                 new_path = Path(path.entities + [tail], path.relations + [rel], new_score)
                 counter += 1
                 f = new_score + (max_hops - depth - 1) * 1.0

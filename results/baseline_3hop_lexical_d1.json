@@ -5,5 +5,6 @@
   "limit": 200,
   "hits@1": 0.35,
   "f1": 0.1687,
-  "seconds": 9.6
+  "seconds": 7.9,
+  "llm_fallbacks": 0
 }

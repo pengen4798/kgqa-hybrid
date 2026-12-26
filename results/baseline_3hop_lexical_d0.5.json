@@ -1,0 +1,10 @@
+{
+  "hop": 3,
+  "split": "test",
+  "scorer": "lexical",
+  "limit": 200,
+  "hits@1": 0.455,
+  "f1": 0.1933,
+  "seconds": 11.8,
+  "llm_fallbacks": 0
+}

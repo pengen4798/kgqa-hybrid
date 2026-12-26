@@ -1,0 +1,16 @@
+{
+  "hop": 3,
+  "split": "test",
+  "scorer": "llm",
+  "limit": 200,
+  "hits@1": 0.55,
+  "f1": 0.2524,
+  "seconds": 0.3,
+  "llm_fallbacks": 0,
+  "llm_stats": {
+    "calls": 0,
+    "cache_hits": 5616,
+    "rate_limited": 0,
+    "failures": 0
+  }
+}

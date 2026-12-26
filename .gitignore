@@ -5,5 +5,4 @@ __pycache__/
 .venv/
 venv/
 data/metaqa/
-results/llm_cache.json
 .streamlit/

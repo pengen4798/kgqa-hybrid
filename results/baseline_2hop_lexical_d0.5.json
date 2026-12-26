@@ -3,7 +3,8 @@
   "split": "test",
   "scorer": "lexical",
   "limit": 200,
-  "hits@1": 0.56,
-  "f1": 0.3126,
-  "seconds": 1.2
+  "hits@1": 0.8,
+  "f1": 0.4757,
+  "seconds": 1.2,
+  "llm_fallbacks": 0
 }
