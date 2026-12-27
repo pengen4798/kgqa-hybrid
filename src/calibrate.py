@@ -131,11 +131,12 @@ class EvidenceCalibrator:
         self.coef = np.zeros(len(self.features))
         self.intercept = 0.0
 
-    @staticmethod
-    def _matrix(rows) -> np.ndarray:
+    def _matrix(self, rows) -> np.ndarray:
         if isinstance(rows, np.ndarray):
             return rows.astype(float)
-        return np.asarray([[float(r[f]) for f in rows[0].keys()] for r in rows], dtype=float)
+        if isinstance(rows[0], dict):
+            return np.asarray([[float(r[f]) for f in self.features] for r in rows], dtype=float)
+        return np.asarray(rows, dtype=float)
 
     def fit(self, X, y) -> "EvidenceCalibrator":
         from sklearn.linear_model import LogisticRegression

@@ -93,6 +93,8 @@ class PositionalLLM(LLMScorer):
     # ---- 调用 ----
     def _call_batch(self, items: List[tuple]) -> Dict[int, Dict[str, List[str]]]:
         """items: [(template, hop_count), ...]"""
+        if self.client is None:
+            raise LLMUnavailable("未配置 ZHIPU_API_KEY / OPENAI_API_KEY，且该模板未命中位置打分缓存")
         lines = "\n".join(
             f"{i}. (hops={L}) {t.strip()}" for i, (t, L) in enumerate(items, 1)
         )

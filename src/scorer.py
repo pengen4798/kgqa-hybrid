@@ -74,15 +74,14 @@ class LLMScorer:
 
         load_dotenv()
         api_key = os.getenv("ZHIPU_API_KEY") or os.getenv("OPENAI_API_KEY")
-        if not api_key:
-            raise RuntimeError(
-                "未找到 ZHIPU_API_KEY / OPENAI_API_KEY，请先复制 .env.example 为 .env 并填入密钥"
+        # 未配置密钥时仍可运行：缓存已覆盖实验用到的全部模板，只有缓存未命中才会报错
+        self.client = None
+        if api_key:
+            self.client = OpenAI(
+                api_key=api_key,
+                base_url=os.getenv("LLM_BASE_URL", "https://open.bigmodel.cn/api/paas/v4"),
+                timeout=60,
             )
-        self.client = OpenAI(
-            api_key=api_key,
-            base_url=os.getenv("LLM_BASE_URL", "https://open.bigmodel.cn/api/paas/v4"),
-            timeout=60,
-        )
         self.model = os.getenv("LLM_MODEL", "glm-4.5-flash")
         self.thinking = os.getenv("LLM_THINKING", "disabled").lower()
         # 主模型被限流时依次切换的备用模型（同为免费额度）
@@ -158,6 +157,8 @@ class LLMScorer:
             time.sleep(wait)
 
     def _batch_call(self, question: str, relations: List[str]) -> Dict[str, float]:
+        if self.client is None:
+            raise LLMUnavailable("未配置 ZHIPU_API_KEY / OPENAI_API_KEY，且该模板未命中缓存")
         prompt = (
             "You are scoring candidate relations for a movie knowledge-graph question.\n"
             f"Question: {question}\n"
@@ -259,6 +260,8 @@ class LLMScorer:
     def _batch_call_multi(
         self, templates: List[str], relations: List[str]
     ) -> Dict[int, Dict[str, float]]:
+        if self.client is None:
+            raise LLMUnavailable("未配置 ZHIPU_API_KEY / OPENAI_API_KEY，无法预热缓存")
         body = "\n".join(f"{i}. {t.strip()}" for i, t in enumerate(templates, 1))
         prompt = (
             "You are scoring candidate relations for movie knowledge-graph questions.\n"
