@@ -93,5 +93,12 @@ def astar_search(
                 f = new_score + (max_hops - depth - 1) * 1.0
                 heapq.heappush(heap, (-f, counter, new_path))
 
-    results.sort(key=lambda p: p.score, reverse=True)
+    # 并列裁决：路径分只依赖「关系序列」，不依赖实体，因此同一关系序列指向的多个
+    # 候选答案常常完全同分。若只按得分排序，并列时由堆的弹出顺序（实现细节）决定，
+    # 结果会随 top_k / 展开预算漂移。这里改用「证据支持度」——同一答案被多少条
+    # 候选路径支持——作为并列时的确定性裁决依据。
+    support: Dict[str, int] = {}
+    for p in results:
+        support[p.answer] = support.get(p.answer, 0) + 1
+    results.sort(key=lambda p: (round(p.score, 9), support[p.answer]), reverse=True)
     return results[:top_k]

@@ -3,9 +3,9 @@
   "split": "test",
   "scorer": "llm",
   "limit": 200,
-  "hits@1": 0.55,
-  "f1": 0.2524,
-  "seconds": 0.3,
+  "hits@1": 0.555,
+  "f1": 0.2574,
+  "seconds": 0.2,
   "llm_fallbacks": 0,
   "llm_stats": {
     "calls": 0,

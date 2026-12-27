@@ -5,7 +5,7 @@
   "limit": 200,
   "hits@1": 0.575,
   "f1": 0.2417,
-  "seconds": 7.9,
+  "seconds": 5.7,
   "llm_fallbacks": 0,
   "llm_stats": {
     "calls": 0,

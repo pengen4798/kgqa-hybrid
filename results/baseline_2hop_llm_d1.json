@@ -3,8 +3,8 @@
   "split": "test",
   "scorer": "llm",
   "limit": 200,
-  "hits@1": 0.7,
-  "f1": 0.4042,
+  "hits@1": 0.69,
+  "f1": 0.3947,
   "seconds": 0.0,
   "llm_fallbacks": 0,
   "llm_stats": {

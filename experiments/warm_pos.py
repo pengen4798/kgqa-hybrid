@@ -24,12 +24,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--hop", type=int, default=3, choices=[1, 2, 3])
     ap.add_argument("--limit", type=int, default=200)
+    ap.add_argument("--split", default="test", choices=["train", "dev", "test"])
     ap.add_argument("--data", default=str(ROOT / "data/metaqa"))
     args = ap.parse_args()
 
     kg = KnowledgeGraph.from_file(Path(args.data) / "kb/kb.txt")
     rows = []
-    with open(Path(args.data) / f"{args.hop}-hop/vanilla/qa_test.txt", encoding="utf-8") as f:
+    with open(Path(args.data) / f"{args.hop}-hop/vanilla/qa_{args.split}.txt", encoding="utf-8") as f:
         for i, line in enumerate(f):
             if i >= args.limit:
                 break
