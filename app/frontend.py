@@ -180,7 +180,7 @@ if go and question.strip():
         c3.metric("并列候选数", f"{int(feats.get('tie_size', 0))}")
         c4.metric("识别实体", data.get("topic") or "—")
         if data.get("abstain"):
-            st.warning(f"证据不足，系统拒答（对比分 {data.get('contrast'):.3f} < τ={tau:.2f}）。"
+            st.warning(f"证据不足，系统拒答（校准置信度 {data.get('confidence', 0):.3f} < τ={tau:.2f}）。"
                        f"候选第二名：{data.get('runner_up') or '—'}")
         if data.get("backend") != data.get("mode"):
             st.info(f"语义打分暂不可用，已降级为 {data.get('backend')} 后端。")
@@ -193,7 +193,17 @@ if go and question.strip():
             st.subheader("候选答案（对比式重排）")
             cand = data.get("candidates", [])
             if cand:
-                st.dataframe(pd.DataFrame(cand), use_container_width=True, hide_index=True)
+                df = pd.DataFrame([
+                    {
+                        "候选答案": c["answer"],
+                        "最高路径分": c["best_score"],
+                        "支持路径数": c["support"],
+                        "竞争最高分": c["other_best"],
+                        "对比分": c["contrast"],
+                    }
+                    for c in cand
+                ])
+                st.dataframe(df, use_container_width=True, hide_index=True)
         with right:
             st.subheader("证据路径")
             if data.get("paths"):

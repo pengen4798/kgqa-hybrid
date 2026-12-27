@@ -91,16 +91,31 @@ def health():
 
 @app.get("/api/examples")
 def examples():
-    """演示用示例问题（取 test 集前若干条，模板已预热，秒回）。"""
+    """演示用示例问题（模板已预热，秒回）。"""
+    curated = {
+        "3": [
+            "what are the genres of the films whose actors also appear in [Walk the Line]",
+            "who are the screenwriters that the directors of their movies also directed [100 Girls]",
+            "who are the directors of the movies written by the writer of [She]",
+        ],
+        "2": [],
+        "1": [],
+    }
     out = {}
     for hop in (1, 2, 3):
         p = DATA / f"{hop}-hop/vanilla/qa_test.txt"
         rows = []
+        seen = set()
+        for q in curated.get(str(hop), []):
+            seen.add(q)
+            rows.append({"question": q, "answer": ""})
         with open(p, encoding="utf-8") as f:
             for i, line in enumerate(f):
-                if i >= 8:
+                if len(rows) >= 8:
                     break
                 q, a = line.rstrip("\n").split("\t")[:2]
+                if q in seen:
+                    continue
                 rows.append({"question": q, "answer": a})
         out[str(hop)] = rows
     return out
@@ -132,6 +147,9 @@ def _run(question: str, hops: int, top_k: int, mode: str, lam: float, tau: float
 
     paths = res["paths"]
     feats = res.get("features", {})
+    conf = _confidence(feats, res["raw"], hops)
+    # 拒答判定以校准置信度为依据（与论文一致），未设阈值时沿用对比分判定
+    abstain = bool(conf < tau) if tau > 0 else bool(res["abstain"])
     return {
         "question": question,
         "topic": topic,
@@ -139,9 +157,9 @@ def _run(question: str, hops: int, top_k: int, mode: str, lam: float, tau: float
         "mode": mode,
         "backend": used,
         "answer": res["answer"],
-        "abstain": res["abstain"],
+        "abstain": abstain,
         "raw": round(res["raw"], 4),
-        "confidence": round(_confidence(feats, res["raw"], hops), 4),
+        "confidence": round(conf, 4),
         "contrast": round(res["contrast"], 4),
         "margin": round(res["margin"], 4),
         "features": {k: round(float(v), 3) for k, v in feats.items()},
